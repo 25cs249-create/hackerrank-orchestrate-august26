@@ -8,6 +8,8 @@ from datetime import datetime, time, timedelta, timezone, tzinfo
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Set, Tuple, TypedDict
 
+from classification_engine import ClassificationInput, IntentEvaluator, SignalExtractor
+
 MISSING = "__MISSING__"
 EMPTY = "__EMPTY__"
 UNKNOWN_ENTITY = "__UNKNOWN_ENTITY__"
@@ -1049,7 +1051,14 @@ def main() -> int:
         return 2
 
     layer1 = load_layer1_indexes(bundle.paths)
-    layer2_rows = assemble_layer2_features(layer1, iter_messages(bundle.paths))
+    message_stream = list(iter_messages(bundle.paths))
+    layer2_rows = assemble_layer2_features(layer1, message_stream)
+    signal_extractor = SignalExtractor()
+    intent_evaluator = IntentEvaluator()
+    _classification_results = [
+        intent_evaluator.evaluate(signal_extractor.extract(ClassificationInput(stream, feature_row)))
+        for stream, feature_row in zip(message_stream, layer2_rows)
+    ]
     _emit_diagnostics(bundle, layer1, layer2_rows)
 
     if bundle.diagnostics.errors:
