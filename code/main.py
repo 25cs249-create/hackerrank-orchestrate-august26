@@ -4,9 +4,9 @@ import csv
 import re
 import sys
 from dataclasses import dataclass, field
-from datetime import datetime, time, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone, tzinfo
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Set, Tuple
+from typing import Dict, Iterable, List, Optional, Set, Tuple, TypedDict
 
 MISSING = "__MISSING__"
 EMPTY = "__EMPTY__"
@@ -214,6 +214,21 @@ class Layer1Indexes:
     ingestion_warnings: Tuple[str, ...]
 
 
+class MessageHistoryIntermediate(TypedDict):
+    message_ids: List[str]
+    total_messages: int
+    total_forwarded_count: int
+    max_timestamp_utc: Optional[datetime]
+
+
+class MessageEventsIntermediate(TypedDict):
+    open_count: int
+    replied_count: int
+    dismissed_count: int
+    muted_count: int
+    reported_count: int
+
+
 @dataclass(frozen=True)
 class StreamMessageRow:
     row_index: int
@@ -382,7 +397,7 @@ def _parse_utc_offset(raw_value: str) -> Optional[timezone]:
     return timezone(timedelta(minutes=total_minutes))
 
 
-def _resolve_user_timezone(user_record: object) -> Optional[timezone]:
+def _resolve_user_timezone(user_record: object) -> Optional[tzinfo]:
     if not isinstance(user_record, dict):
         return None
     for field_name in ("utc_offset", "timezone_offset", "timezone"):
@@ -641,8 +656,8 @@ def load_layer1_indexes(paths: DatasetPaths) -> Layer1Indexes:
     group_members_by_user: Dict[str, Set[str]] = {}
     businesses_by_id: Dict[str, Dict[str, object]] = {}
     user_business_history_by_pair: Dict[Tuple[str, str], List[Dict[str, object]]] = {}
-    message_history_intermediate: Dict[Tuple[str, str], Dict[str, object]] = {}
-    message_events_intermediate: Dict[str, Dict[str, int]] = {}
+    message_history_intermediate: Dict[Tuple[str, str], MessageHistoryIntermediate] = {}
+    message_events_intermediate: Dict[str, MessageEventsIntermediate] = {}
     images_by_id: Dict[str, Dict[str, object]] = {}
     voice_notes_by_id: Dict[str, Dict[str, object]] = {}
     daily_summary_by_user_date: Dict[Tuple[str, str], Dict[str, object]] = {}
