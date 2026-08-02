@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Set, Tuple, TypedDict
 
 from classification_engine import ClassificationInput, IntentEvaluator, SignalExtractor
+from decision_engine import DecisionEngine, DecisionInput
+from output_writer import write_output
 
 MISSING = "__MISSING__"
 EMPTY = "__EMPTY__"
@@ -1055,7 +1057,7 @@ def main() -> int:
     layer2_rows = assemble_layer2_features(layer1, message_stream)
     signal_extractor = SignalExtractor()
     intent_evaluator = IntentEvaluator()
-    _classification_results = [
+    classification_results = [
         intent_evaluator.evaluate(signal_extractor.extract(ClassificationInput(stream, feature_row)))
         for stream, feature_row in zip(message_stream, layer2_rows)
     ]
@@ -1063,6 +1065,20 @@ def main() -> int:
 
     if bundle.diagnostics.errors:
         return 2
+
+    decision_engine = DecisionEngine()
+    decision_results = [
+        decision_engine.decide(DecisionInput(classification_result, feature_row))
+        for classification_result, feature_row in zip(classification_results, layer2_rows)
+    ]
+    message_ids = [_as_str(message_row.values.get("message_id", MISSING)) for message_row in message_stream]
+    write_output(
+        bundle.paths.output_template_path,
+        bundle.output_contract.column_order,
+        message_ids,
+        [classification_result.message_category for classification_result in classification_results],
+        decision_results,
+    )
     return 0
 
 
