@@ -1,130 +1,198 @@
-# HackerRank Orchestrate
+# Message Notification Router Architecture
 
-Starter repository for the **HackerRank Orchestrate** 24-hour hackathon.
+## Overview
 
-## Message Notification Router
+This project implements a deterministic message notification routing pipeline for the HackerRank Orchestrate challenge.
 
-Build an AI-powered system for WhatsApp that decides which messages deserve immediate attention, which should wait, and which should be muted.
+The solution processes incoming messages, enriches them with contextual information, classifies each message, determines the appropriate notification action, and generates an output CSV matching the required submission contract.
 
-The system must reason over multimodal messages, including text messages, image posters/screenshots, and voice notes.
-
-WhatsApp is noisy. A user can receive family chats, society notices, school updates, co-worker messages, business account promotions, image posters, voice notes, and scams in the same message stream. Treating every message the same creates two bad outcomes: important messages get missed, and unwanted or risky messages interrupt the user.
-
-Read [`problem_statement.md`](./problem_statement.md) for the full task spec, input/output schema, allowed values, and submission format.
+The implementation is entirely deterministic and does not rely on machine learning models, external APIs, or network access.
 
 ---
 
-## Repository Layout
+# Architecture
 
-```text
-.
-├── AGENTS.md                         # Rules for AI coding tools + transcript logging
-├── problem_statement.md              # Full challenge statement
-├── README.md                         # You are here
-└── dataset/
-    ├── messages.csv                  # Messages to route
-    ├── output.csv                    # Blank submission template
-    ├── sample_messages.csv           # Solved examples
-    ├── users.csv                     # User notification behavior
-    ├── groups.csv                    # Group metadata
-    ├── group_members.csv             # User-group relationships
-    ├── business_accounts.csv         # Business sender metadata
-    ├── user_business_history.csv     # User-business history
-    ├── message_history.csv           # Historical messages
-    ├── message_events.csv            # User reactions to historical messages
-    ├── images.csv                    # Image IDs and media file paths
-    ├── voice_notes.csv               # Voice note IDs and media file paths
-    ├── daily_notification_summary.csv
-    └── media/
-        ├── images/
-        └── audio/
+The pipeline is organized into five logical modules.
+
+## Module 0 – Startup & Contract Validation
+
+- Resolve repository paths
+- Load challenge contracts
+- Validate required files
+- Emit startup diagnostics
+
+---
+
+## Module 1 – Data Ingestion & Indexing
+
+Builds lookup indexes from the provided CSV datasets.
+
+Examples include:
+
+- Users
+- Businesses
+- Groups
+- Media
+- Message history
+- Business history
+- Daily summaries
+
+---
+
+## Module 2 – Feature Assembly
+
+Constructs enriched feature objects for every input message.
+
+This layer combines:
+
+- Timestamp context
+- Entity context
+- Historical evidence
+- Media features
+
+without modifying the original input records.
+
+---
+
+## Module 3 – Hierarchical Classification
+
+Performs deterministic message classification using repository-derived signals.
+
+Produces categories such as:
+
+- personal
+- urgent
+- payment
+- promotion
+- business_update
+- greeting
+- forward
+- spam
+- scam
+- event
+- unknown
+
+The classifier is rule-based and reproducible.
+
+---
+
+## Module 4 – Decision Engine
+
+Transforms the classification result into a notification decision.
+
+Produces:
+
+- action
+- confidence
+- reason
+- evidence_message_ids
+
+using deterministic precedence rules.
+
+---
+
+## Module 5 – Output Writer
+
+Generates the required submission CSV.
+
+The writer:
+
+- preserves input ordering
+- preserves evidence ordering
+- writes the exact required columns
+- validates row counts before completion
+
+---
+
+# Design Principles
+
+- Deterministic execution
+- No machine learning
+- No external services
+- Read-only feature processing
+- Modular architecture
+- Stable output generation
+- Reproducible results
+
+---
+
+# Repository Structure
+
+```
+code/
+│
+├── main.py
+├── classification_engine.py
+├── decision_engine.py
+├── output_writer.py
+├── patterns.py
+└── ...
 ```
 
 ---
 
-## What You Need to Build
+# Execution
 
-For every row in `dataset/messages.csv`, produce one row in `output.csv` with:
+Run:
 
-| Column | Meaning |
-|---|---|
-| `message_id` | Incoming message ID |
-| `action` | One of `notify`, `digest`, or `mute` |
-| `message_type` | Best-fit message category |
-| `reason` | Short human-readable explanation |
-| `confidence` | Number from `0` to `1` |
-| `evidence_message_ids` | Historical message IDs used as evidence; write `none` if there is no useful evidence |
+```bash
+python code/main.py
+```
 
-Your system should make personalized decisions using the provided message, user, group, business, media, and historical interaction data.
-For image and voice-note messages, `images.csv` and `voice_notes.csv` only provide file paths; your system should inspect the media files themselves.
+The pipeline generates:
+
+```
+dataset/output.csv
+```
 
 ---
 
-## Suggested Workflow
+# Output
 
-1. Inspect `dataset/sample_messages.csv` to understand the expected output format.
-2. Load `dataset/messages.csv` and all relevant context files.
-3. Build your routing system using any approach: LLMs, retrieval, rules, classifiers, agents, or hybrids.
-4. Write predictions to `output.csv`.
-5. Evaluate your approach on the solved sample rows before submitting.
+The generated CSV conforms to the required challenge contract and contains one output row for every input message.
 
-You may use any language or runtime. Python, JavaScript, and TypeScript are all reasonable choices.
+Generated fields include:
 
----
-
-## Requirements
-
-Your solution must:
-
-- be runnable from the terminal
-- read the provided files from `dataset/`
-- produce a valid `output.csv`
-- include one prediction for every `message_id` in `dataset/messages.csv`
-- not use organizer-only files or hardcoded labels
-
-If you use API keys or secrets, read them from environment variables. Never hardcode secrets in the repo.
+- message_id
+- action
+- message_type
+- confidence
+- reason
+- evidence_message_ids
 
 ---
 
-## Evaluation
+# Validation
 
-Your `output.csv` will be compared against hidden ground-truth labels.
+The solution was validated by:
 
-The scoring will consider:
-
-- correctness of `action`
-- correctness of `message_type`
-- usefulness and consistency of `reason`
-- whether `evidence_message_ids` point to relevant historical messages
-- reasonable confidence calibration
-
-Strong systems will combine retrieval, structured metadata, behavioral history, safety checks, OCR/ASR handling, and contextual reasoning.
+- successful compilation
+- deterministic execution
+- repository contract checks
+- output schema validation
+- row count verification
+- ordering verification
+- whitespace checks
 
 ---
 
-## Chat Transcript Logging
+# Technologies
 
-This repo includes an [`AGENTS.md`](./AGENTS.md) file for AI coding tools. It asks compatible tools to append conversation summaries to:
+- Python 3
+- Standard Library only
 
-| Platform | Path |
-|---|---|
-| macOS / Linux | `$HOME/hackerrank_orchestrate_august26/log.txt` |
-| Windows | `%USERPROFILE%\hackerrank_orchestrate_august26\log.txt` |
-
-Upload this log as your chat transcript at submission time. Do not paste secrets into the chat.
+No third-party dependencies are required.
 
 ---
 
-## Submission
+# Notes
 
-Submit the following files as instructed by HackerRank:
+The implementation is intentionally modular to separate:
 
-1. **Code zip**: full runnable solution, prompts/configs, README, and any evaluation files.
-2. **Predictions CSV**: final `output.csv` for all rows in `dataset/messages.csv`.
-3. **Chat transcript**: the `log.txt` described above.
+- data ingestion
+- feature construction
+- message classification
+- decision making
+- output generation
 
-Before submitting, confirm:
-
-- `output.csv` has one row per row in `dataset/messages.csv`.
-- `output.csv` has the exact required columns in the exact required order.
-- Your runnable code and setup instructions are included in `code.zip`.
+This separation keeps the pipeline deterministic, maintainable, and easy to validate.
